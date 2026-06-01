@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Árboles Inteligentes — Visualizador</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #12121a;
+      --surface2: #1a1a26;
+      --border: #2a2a3d;
+      --accent: #7c3aed;
+      --accent2: #06b6d4;
+      --accent3: #f59e0b;
+      --accent4: #10b981;
+      --text: #e2e8f0;
+      --text-muted: #64748b;
+      --node-splay: #7c3aed;
+      --node-treap: #06b6d4;
+      --node-highlight: #f59e0b;
+      --node-rotate: #f43f5e;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE OVERLAY ─────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+    }
+
+    /* ── HEADER ────────────────────────────────── */
+    header {
+      position: relative; z-index: 10;
+      padding: 2rem 3rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      background: linear-gradient(180deg, rgba(124,58,237,0.08) 0%, transparent 100%);
+    }
+
+    .logo {
+      display: flex; align-items: baseline; gap: 0.75rem;
+    }
+
+    .logo-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.5rem; font-weight: 800;
+      background: linear-gradient(135deg, #fff 0%, #a78bfa 60%, #06b6d4 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      letter-spacing: -0.02em;
+    }
+
+    .logo-tag {
+      font-size: 0.65rem; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.15em;
+    }
+
+    .header-badges { display: flex; gap: 0.5rem; }
+
+    .badge {
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.65rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.1em;
+      border: 1px solid;
+    }
+
+    .badge-splay { color: var(--node-splay); border-color: var(--node-splay); background: rgba(124,58,237,0.1); }
+    .badge-treap { color: var(--node-treap); border-color: var(--node-treap); background: rgba(6,182,212,0.1); }
+
+    /* ── LAYOUT ────────────────────────────────── */
+    .layout {
+      position: relative; z-index: 1;
+      display: grid;
+      grid-template-columns: 280px 1fr 260px;
+      height: calc(100vh - 85px);
+    }
+
+    /* ── SIDEBAR LEFT ──────────────────────────── */
+    .sidebar-left {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 1.5rem;
+      display: flex; flex-direction: column; gap: 1.5rem;
+      overflow-y: auto;
+    }
+
+    .section-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 0.7rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.2em;
+      color: var(--text-muted);
+      margin-bottom: 0.75rem;
+    }
+
+    /* Tree selector tabs */
+    .tree-tabs {
+      display: flex; gap: 0.5rem;
+    }
+
+    .tree-tab {
+      flex: 1; padding: 0.6rem 0.5rem;
+      border-radius: 8px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-muted);
+      font-family: 'Syne', sans-serif; font-size: 0.75rem; font-weight: 700;
+      cursor: pointer; transition: all 0.2s;
+      text-transform: uppercase; letter-spacing: 0.05em;
+    }
+
+    .tree-tab.active-splay {
+      background: rgba(124,58,237,0.2);
+      border-color: var(--node-splay);
+      color: #a78bfa;
+    }
+
+    .tree-tab.active-treap {
+      background: rgba(6,182,212,0.2);
+      border-color: var(--node-treap);
+      color: #67e8f9;
+    }
+
+    /* Input group */
+    .input-group {
+      display: flex; flex-direction: column; gap: 0.5rem;
+    }
+
+    .input-label {
+      font-size: 0.7rem; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.1em;
+    }
+
+    .input-row { display: flex; gap: 0.5rem; }
+
+    input[type="number"] {
+      flex: 1; padding: 0.6rem 0.75rem;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text);
+      font-family: 'Space Mono', monospace; font-size: 0.85rem;
+      outline: none; transition: border-color 0.2s;
+    }
+
+    input[type="number"]:focus { border-color: var(--accent); }
+
+    .btn {
+      padding: 0.6rem 1rem;
+      border-radius: 8px; border: none;
+      font-family: 'Syne', sans-serif; font-size: 0.75rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.05em;
+      cursor: pointer; transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--accent); color: white;
+    }
+
+    .btn-primary:hover { background: #6d28d9; transform: translateY(-1px); }
+
+    .btn-cyan {
+      background: var(--accent2); color: #0a0a0f;
+    }
+
+    .btn-cyan:hover { background: #0891b2; transform: translateY(-1px); }
+
+    .btn-ghost {
+      background: var(--surface2); color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost:hover { border-color: var(--accent); }
+
+    .btn-danger {
+      background: rgba(244,63,94,0.15);
+      color: #fb7185; border: 1px solid #f43f5e;
+    }
+
+    .btn-danger:hover { background: rgba(244,63,94,0.3); }
+
+    /* Speed control */
+    .speed-row {
+      display: flex; align-items: center; gap: 0.75rem;
+    }
+
+    input[type="range"] {
+      flex: 1; -webkit-appearance: none;
+      height: 4px; border-radius: 2px;
+      background: var(--border); outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      border-radius: 50%; background: var(--accent);
+      cursor: pointer;
+    }
+
+    .speed-val {
+      font-size: 0.75rem; color: var(--accent); width: 3.5rem; text-align: right;
+    }
+
+    /* Bulk ops */
+    .bulk-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+    /* Info box */
+    .info-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px; padding: 1rem;
+      font-size: 0.75rem; line-height: 1.6;
+      color: var(--text-muted);
+    }
+
+    .info-box strong { color: var(--text); }
+
+    /* ── CANVAS AREA ───────────────────────────── */
+    .canvas-area {
+      position: relative;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+
+    .canvas-toolbar {
+      padding: 0.75rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 1rem;
+      background: rgba(10,10,15,0.8);
+      backdrop-filter: blur(10px);
+    }
+
+    .step-info {
+      font-size: 0.8rem; color: var(--text-muted);
+      flex: 1;
+    }
+
+    .step-info span { color: var(--text); font-weight: 700; }
+
+    #treeCanvas {
+      flex: 1;
+      display: block;
+    }
+
+    /* operation log below canvas */
+    .op-log {
+      height: 120px;
+      background: rgba(10,10,15,0.9);
+      border-top: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 0.75rem 1.5rem;
+      display: flex; flex-direction: column-reverse; gap: 0.25rem;
+    }
+
+    .log-entry {
+      font-size: 0.7rem;
+      display: flex; align-items: center; gap: 0.75rem;
+      opacity: 0; animation: fadeInLog 0.3s forwards;
+      color: var(--text-muted);
+    }
+
+    @keyframes fadeInLog {
+      from { opacity: 0; transform: translateX(-8px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .log-entry .log-type {
+      padding: 0.1rem 0.4rem; border-radius: 4px;
+      font-size: 0.6rem; font-weight: 700; text-transform: uppercase;
+      min-width: 52px; text-align: center;
+    }
+
+    .log-insert { background: rgba(124,58,237,0.3); color: #a78bfa; }
+    .log-delete { background: rgba(244,63,94,0.3); color: #fb7185; }
+    .log-search { background: rgba(6,182,212,0.3); color: #67e8f9; }
+    .log-rotate { background: rgba(245,158,11,0.3); color: #fcd34d; }
+
+    /* ── SIDEBAR RIGHT ─────────────────────────── */
+    .sidebar-right {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 1.5rem;
+      display: flex; flex-direction: column; gap: 1.5rem;
+      overflow-y: auto;
+    }
+
+    /* Stats */
+    .stat-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+
+    .stat-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.4rem; font-weight: 800;
+      color: var(--accent);
+    }
+
+    .stat-label {
+      font-size: 0.6rem; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.1em;
+      margin-top: 0.2rem;
+    }
+
+    /* Node inspector */
+    .inspector {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px; padding: 1rem;
+    }
+
+    .inspector-row {
+      display: flex; justify-content: space-between;
+      padding: 0.4rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.75rem;
+    }
+
+    .inspector-row:last-child { border-bottom: none; }
+
+    .inspector-key { color: var(--text-muted); }
+    .inspector-val { color: var(--text); font-weight: 700; }
+
+    /* Complexity table */
+    .complexity-table { width: 100%; border-collapse: collapse; font-size: 0.7rem; }
+
+    .complexity-table th, .complexity-table td {
+      padding: 0.4rem 0.5rem;
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .complexity-table th {
+      background: var(--surface2);
+      color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.08em;
+      font-size: 0.6rem;
+    }
+
+    .complexity-table td { color: var(--text); }
+
+    .complexity-table .highlight-row td { color: #a78bfa; }
+
+    /* Step controls */
+    .step-controls {
+      display: flex; gap: 0.5rem;
+    }
+
+    .step-controls .btn { flex: 1; font-size: 0.65rem; padding: 0.5rem; }
+
+    /* Legend */
+    .legend { display: flex; flex-direction: column; gap: 0.5rem; }
+
+    .legend-item {
+      display: flex; align-items: center; gap: 0.75rem;
+      font-size: 0.72rem; color: var(--text-muted);
+    }
+
+    .legend-dot {
+      width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
+    }
+
+    /* ── TOAST ─────────────────────────────────── */
+    .toast {
+      position: fixed; bottom: 2rem; left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: var(--surface2); border: 1px solid var(--border);
+      padding: 0.75rem 1.5rem; border-radius: 10px;
+      font-size: 0.8rem; z-index: 100;
+      transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
+      .sidebar-left, .sidebar-right { height: auto; }
+      header { padding: 1rem; }
+      .header-badges { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-title">TreeLab</span>
+    <span class="logo-tag">/ visualizador de árboles</span>
+  </div>
+  <div class="header-badges">
+    <span class="badge badge-splay">Splay Tree</span>
+    <span class="badge badge-treap">Treap</span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── LEFT SIDEBAR ── -->
+  <aside class="sidebar-left">
+
+    <div>
+      <div class="section-title">Tipo de Árbol</div>
+      <div class="tree-tabs">
+        <button class="tree-tab active-splay" id="tabSplay" onclick="switchTree('splay')">Splay</button>
+        <button class="tree-tab" id="tabTreap" onclick="switchTree('treap')">Treap</button>
+      </div>
+    </div>
+
+    <div class="input-group">
+      <div class="input-label">Insertar valor</div>
+      <div class="input-row">
+        <input type="number" id="insertVal" placeholder="ej. 42" min="0" max="999"
+               onkeydown="if(event.key==='Enter') insertNode()" />
+        <button class="btn btn-primary" onclick="insertNode()">+</button>
+      </div>
+    </div>
+
+    <div class="input-group">
+      <div class="input-label">Buscar / Eliminar</div>
+      <div class="input-row">
+        <input type="number" id="searchVal" placeholder="ej. 17" min="0" max="999"
+               onkeydown="if(event.key==='Enter') searchNode()" />
+        <button class="btn btn-cyan" onclick="searchNode()">↗</button>
+        <button class="btn btn-danger" onclick="deleteNode()">✕</button>
+      </div>
+    </div>
+
+    <div class="input-group">
+      <div class="input-label">Velocidad de animación</div>
+      <div class="speed-row">
+        <input type="range" id="speedRange" min="200" max="2000" step="100" value="800"
+               oninput="animSpeed=parseInt(this.value); document.getElementById('speedVal').textContent=this.value+'ms'"/>
+        <span class="speed-val" id="speedVal">800ms</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Operaciones masivas</div>
+      <div class="bulk-row">
+        <button class="btn btn-ghost" onclick="insertRandom(5)">+5 random</button>
+        <button class="btn btn-ghost" onclick="insertRandom(10)">+10 random</button>
+        <button class="btn btn-ghost" onclick="insertSorted(8)">Insertar ord.</button>
+        <button class="btn btn-danger" onclick="clearTree()">Limpiar</button>
+      </div>
+    </div>
+
+    <div class="info-box" id="algoInfo">
+      <strong>Splay Tree</strong> — Árbol autoajustable donde cada operación lleva el nodo accedido a la raíz mediante rotaciones. Garantiza O(log n) amortizado.
+    </div>
+
+  </aside>
+
+  <!-- ── CANVAS ── -->
+  <main class="canvas-area">
+    <div class="canvas-toolbar">
+      <div class="step-info" id="stepInfo">
+        <span>Listo</span> — inserta un valor para comenzar
+      </div>
+      <button class="btn btn-ghost" onclick="prevStep()" id="btnPrev" disabled style="font-size:0.7rem;padding:0.4rem 0.75rem">◀ Prev</button>
+      <button class="btn btn-ghost" onclick="nextStep()" id="btnNext" disabled style="font-size:0.7rem;padding:0.4rem 0.75rem">Next ▶</button>
+      <button class="btn btn-ghost" onclick="playAll()" id="btnPlay" style="font-size:0.7rem;padding:0.4rem 0.75rem">▶ Auto</button>
+    </div>
+    <canvas id="treeCanvas"></canvas>
+    <div class="op-log" id="opLog"></div>
+  </main>
+
+  <!-- ── RIGHT SIDEBAR ── -->
+  <aside class="sidebar-right">
+
+    <div>
+      <div class="section-title">Estadísticas</div>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-val" id="statNodes">0</div>
+          <div class="stat-label">Nodos</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="statHeight">0</div>
+          <div class="stat-label">Altura</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="statRotations">0</div>
+          <div class="stat-label">Rotaciones</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="statOps">0</div>
+          <div class="stat-label">Operaciones</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Nodo inspeccionado</div>
+      <div class="inspector" id="inspector">
+        <div class="inspector-row">
+          <span class="inspector-key">Valor</span>
+          <span class="inspector-val" id="iVal">—</span>
+        </div>
+        <div class="inspector-row">
+          <span class="inspector-key">Padre</span>
+          <span class="inspector-val" id="iParent">—</span>
+        </div>
+        <div class="inspector-row">
+          <span class="inspector-key">Hijo izq.</span>
+          <span class="inspector-val" id="iLeft">—</span>
+        </div>
+        <div class="inspector-row">
+          <span class="inspector-key">Hijo der.</span>
+          <span class="inspector-val" id="iRight">—</span>
+        </div>
+        <div class="inspector-row" id="iExtraRow">
+          <span class="inspector-key" id="iExtraKey">Prioridad</span>
+          <span class="inspector-val" id="iExtraVal">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Complejidad</div>
+      <table class="complexity-table">
+        <thead>
+          <tr><th>Op.</th><th>Promedio</th><th>Peor</th></tr>
+        </thead>
+        <tbody id="complexityBody">
+          <tr class="highlight-row">
+            <td>Insertar</td><td>O(log n)*</td><td>O(n)</td>
+          </tr>
+          <tr class="highlight-row">
+            <td>Buscar</td><td>O(log n)*</td><td>O(n)</td>
+          </tr>
+          <tr class="highlight-row">
+            <td>Eliminar</td><td>O(log n)*</td><td>O(n)</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="font-size:0.6rem;color:var(--text-muted);margin-top:0.5rem">* amortizado</div>
+    </div>
+
+    <div>
+      <div class="section-title">Leyenda</div>
+      <div class="legend">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#7c3aed"></div>
+          Nodo normal
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#f59e0b"></div>
+          Nodo activo / en movimiento
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#10b981"></div>
+          Nodo encontrado / insertado
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#f43f5e"></div>
+          Nodo eliminado
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="trees.js"></script>
+<script src="renderer.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
